@@ -71,6 +71,20 @@ On Tahoe, OpenCore loads the HP build of LatSOFAudio 1.1.6 with SIP fully enable
 
 Read [Internal microphone and LatSOFAudio notes](docs/INTERNAL-MICROPHONE.md) before rebuilding or installing this kext.
 
+### 3. Machine-specific SSDTs and boot time
+
+The generic Dortania samples `SSDT-PLUG-DRTNIA`, `SSDT-EC-USBX-LAPTOP` and `SSDT-PNLF` were replaced with SSDTs written for this laptop's DSDT:
+
+| SSDT | What it does |
+| --- | --- |
+| [`SSDT-PLUG`](Sorgente/SSDT-PLUG.dsl) | Sets `plugin-type = 1` directly on the real CPU object `\_SB.PR00` (no runtime search over processor paths) |
+| [`SSDT-EC-USBX`](Sorgente/SSDT-EC-USBX.dsl) | Adds a fake `EC` device (enabled only under macOS) next to the real `\_SB.PCI0.LPCB.EC0`, plus `USBX` with the laptop USB power limits |
+| [`SSDT-PNLF`](Sorgente/SSDT-PNLF.dsl) | Minimal backlight device under `GFX0` with `_UID 0x13`, the value WhateverGreen expects for this iGPU; no register writes |
+
+Checked on the project laptop: `plugin-type` is 1, PNLF has `_UID` 19, EC and USBX are present with the expected USB current limits, brightness works, and the ACPI error count is unchanged.
+
+`Kernel -> Quirks -> SetApfsTrimTimeout` is now `0`. On this laptop's Intel 660p SSD, the APFS trim at boot always ran for about 10.5 seconds and hit its timeout. With the boot-time trim disabled, the time from kernel start to the login window fell from 13.6–18.4 s to **2.8 s** (measured without `-v`). The trade-off is that the boot volume is no longer trimmed at mount. If your SSD behaves differently, restore `-1` (the default).
+
 ## Download and installation
 
 Use the [`EFI/`](EFI) folder in this repository and inspect it before copying it to your ESP. The published EFI ships **without any personal SMBIOS identifiers** and **without the ForbiddenItlwm kext**.
@@ -90,6 +104,9 @@ Use the [`EFI/`](EFI) folder in this repository and inspect it before copying it
 EFI/                              OpenCore EFI (config.plist + kexts; ForbiddenItlwm NOT included, no personal SMBIOS)
 README.md                         Project overview and feature matrix
 Sorgente/SSDT-HPBRT.dsl           Source for the HP brightness hotkey patch
+Sorgente/SSDT-PLUG.dsl            Source for plugin-type on _SB.PR00
+Sorgente/SSDT-EC-USBX.dsl         Source for the fake EC and USBX power properties
+Sorgente/SSDT-PNLF.dsl            Source for the backlight device (PNLF)
 docs/BRIGHTNESS-HOTKEYS.md        ACPI method mapping and verification notes
 docs/INTERNAL-MICROPHONE.md       Custom LatSOFAudio technical notes
 ```
